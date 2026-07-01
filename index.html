@@ -1,0 +1,494 @@
+<!DOCTYPE html>
+
+<html lang="vi">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Phân Tích Dòng Tiền Phân Khu Fenica</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<style>
+        body {
+            background-color: #fcfbf9;
+            color: #333333;
+            font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+            overflow-x: hidden;
+        }
+        .text-primary { color: #b05a41; }
+        .bg-primary { background-color: #b05a41; }
+        .bg-primary-light { background-color: #df9985; }
+        .text-secondary { color: #4a6c6a; }
+        .bg-secondary { background-color: #4a6c6a; }
+        
+        .chart-container {
+            position: relative;
+            width: 100%;
+            max-width: 700px;
+            margin-left: auto;
+            margin-right: auto;
+            height: 350px;
+            max-height: 400px;
+        }
+        @media (min-width: 768px) {
+            .chart-container { height: 400px; }
+        }
+        
+        .tab-btn {
+            transition: all 0.3s ease;
+            border-bottom: 3px solid transparent;
+        }
+        .tab-btn.active {
+            border-bottom-color: #b05a41;
+            color: #b05a41;
+            font-weight: 700;
+            background-color: #f0e6e1;
+        }
+        
+        .kpi-card {
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05), 0 2px 4px -1px rgba(0, 0, 0, 0.03);
+            transition: transform 0.2s ease;
+        }
+        .kpi-card:hover {
+            transform: translateY(-2px);
+        }
+
+        .table-container {
+            width: 100%;
+            overflow-x: auto;
+            border-radius: 0.5rem;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05);
+        }
+    </style>
+</head>
+<body class="antialiased">
+<!-- Chosen Palette: Warm Neutrals with Terracotta (#b05a41) and Muted Teal (#4a6c6a) accents -->
+<!-- Application Structure Plan: The SPA is structured as an interactive dashboard. It starts with a high-level summary of the property value. The core is a tabbed interface allowing users to switch between the 4 payment methods. For each method, it dynamically updates KPI cards (total self-funded, loan, upfront costs), visualizes the cash flow using Chart.js, and provides the detailed schedule table. A final section compares all methods side-by-side. This structure was chosen because real estate buyers need to quickly compare upfront costs and total financial leverage across different options without reading a dense static document. -->
+<!-- Visualization & Content Choices: 
+         1. KPI Cards -> Goal: Inform -> Method: HTML/CSS Grid -> Justification: Immediate visibility of critical numbers (Upfront cost, Total Loan). 
+         2. Tab Navigation -> Goal: Organize -> Method: HTML/CSS/JS -> Justification: Prevents information overload by showing one plan at a time.
+         3. Doughnut Chart -> Goal: Proportions -> Method: Chart.js -> Justification: Clearly shows the ratio of self-funded vs bank loan capital. 
+         4. Bar Chart -> Goal: Compare cash flow stages -> Method: Chart.js -> Justification: Helps visualize when the heavy financial burdens occur (Before handover vs At handover). 
+         5. Comparative Stacked Bar -> Goal: Compare all plans -> Method: Chart.js -> Justification: Ultimate decision-making tool to see how cash flow shifts across the 4 methods. 
+         Library: Chart.js used for all graphics. -->
+<!-- CONFIRMATION: NO SVG graphics used. NO Mermaid JS used. -->
+<header class="bg-white shadow-sm border-b border-gray-200 sticky top-0 z-50">
+<div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex justify-between items-center">
+<h1 class="text-2xl font-bold text-primary">Fenica<span class="text-gray-700 text-lg font-normal ml-2">Bảng Phân Tích Dòng Tiền</span></h1>
+<div class="text-sm text-gray-500 font-medium">Căn hộ 1PN - 1.6 Tỷ VNĐ</div>
+</div>
+</header>
+<main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-12"><section class="bg-white rounded-xl p-6 shadow-sm border mb-6">
+<h2 class="text-xl font-bold mb-4">Nhập giá căn hộ</h2>
+<div class="flex gap-3 items-end flex-wrap">
+<div><label>Giá chưa VAT (VNĐ)</label><br/>
+<input class="border p-2 rounded w-64" id="basePriceInput" type="number" value="1600000000"/></div>
+<button class="bg-primary text-white px-4 py-2 rounded" onclick="recalculate()">Cập nhật</button>
+</div>
+<p class="text-sm text-gray-500 mt-2">Bản nâng cấp mẫu: phần Tổng quan sẽ tự cập nhật theo giá nhập.</p>
+</section>
+<section class="bg-white rounded-xl p-6 md:p-8 shadow-sm border border-gray-100">
+<h2 class="text-xl font-bold text-gray-800 mb-4">Tổng Quan Giá Trị Căn Hộ</h2>
+<p class="text-gray-600 mb-6 leading-relaxed">
+                Mục đích của phần này là tóm tắt cấu trúc giá bán của căn hộ 1 Phòng Ngủ làm cơ sở cho mọi phương thức thanh toán. Bảng dưới đây thể hiện giá trị cốt lõi, thuế VAT và kinh phí bảo trì mà khách hàng cần nắm rõ trước khi đi vào chi tiết dòng tiền.
+            </p>
+<div class="grid grid-cols-1 md:grid-cols-4 gap-4">
+<div class="bg-[#f0e6e1] p-4 rounded-lg">
+<div class="text-sm text-gray-600 mb-1">Giá bán (chưa VAT)</div>
+<div class="text-xl font-bold text-gray-900">1.600.000.000 đ</div>
+</div>
+<div class="bg-gray-50 p-4 rounded-lg border border-gray-100">
+<div class="text-sm text-gray-600 mb-1">Thuế VAT (10%)</div>
+<div class="text-xl font-bold text-gray-900">160.000.000 đ</div>
+</div>
+<div class="bg-[#e8f0ef] p-4 rounded-lg">
+<div class="text-sm text-gray-600 mb-1">Kinh phí bảo trì (2%)</div>
+<div class="text-xl font-bold text-gray-900">32.000.000 đ</div>
+<div class="text-xs text-gray-500 mt-1">Tính trên giá chưa VAT</div>
+</div>
+<div class="bg-primary text-white p-4 rounded-lg shadow-md">
+<div class="text-sm text-primary-light mb-1">Tổng Giá Trị Thanh Toán</div>
+<div class="text-xl font-bold">1.792.000.000 đ</div>
+<div class="text-xs mt-1 text-white/80">Bao gồm VAT + KPBT</div>
+</div>
+</div>
+</section>
+<section class="space-y-6" id="interactive-dashboard">
+<div class="mb-4">
+<h2 class="text-2xl font-bold text-gray-800">Phân Tích Chi Tiết Phương Thức Thanh Toán</h2>
+<p class="text-gray-600 mt-2 leading-relaxed">
+                    Phần này cho phép bạn tương tác để xem chi tiết từng phương án thanh toán. Hãy chọn một phương thức trên thanh công cụ để xem các chỉ số dòng tiền, biểu đồ phân bổ vốn tự có so với vốn vay, và lịch thanh toán chi tiết từng đợt.
+                </p>
+</div>
+<div class="flex flex-wrap gap-2 border-b border-gray-200" id="plan-selector">
+<button class="tab-btn active px-4 py-3 text-sm font-medium text-gray-600 rounded-t-lg" data-plan="pttt1">PTTT 1 - Chuẩn (Vốn tự có)</button>
+<button class="tab-btn px-4 py-3 text-sm font-medium text-gray-600 rounded-t-lg" data-plan="pttt2">PTTT 2 - 30% Nhận nhà</button>
+<button class="tab-btn px-4 py-3 text-sm font-medium text-gray-600 rounded-t-lg" data-plan="pttt3">PTTT 3 - Tiền lương (6tr/tháng)</button>
+<button class="tab-btn px-4 py-3 text-sm font-medium text-gray-600 rounded-t-lg" data-plan="pttt4a">PTTT 4A - Vay 49%</button>
+<button class="tab-btn px-4 py-3 text-sm font-medium text-gray-600 rounded-t-lg" data-plan="pttt4b">PTTT 4B - Vay 70%</button>
+</div>
+<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4" id="kpi-container">
+</div>
+<div class="grid grid-cols-1 lg:grid-cols-2 gap-8 bg-white p-6 rounded-xl shadow-sm border border-gray-100">
+<div>
+<h3 class="text-lg font-semibold text-gray-800 mb-4 text-center">Cấu Trúc Nguồn Vốn</h3>
+<div class="chart-container">
+<canvas id="capitalStructureChart"></canvas>
+</div>
+<p class="text-sm text-center text-gray-500 mt-4" id="structure-desc"></p>
+</div>
+<div>
+<h3 class="text-lg font-semibold text-gray-800 mb-4 text-center">Dòng Tiền Khách Hàng Phải Đóng</h3>
+<div class="chart-container">
+<canvas id="cashFlowChart"></canvas>
+</div>
+<p class="text-sm text-center text-gray-500 mt-4">Phân bổ dòng tiền thực tế khách hàng phải chuẩn bị theo các mốc thời gian lớn.</p>
+</div>
+</div>
+<div class="bg-white p-6 rounded-xl shadow-sm border border-gray-100">
+<h3 class="text-lg font-semibold text-gray-800 mb-4" id="table-title">Lịch Thanh Toán Chi Tiết</h3>
+<div class="table-container">
+<table class="min-w-full divide-y divide-gray-200 text-sm text-left">
+<thead class="bg-gray-50">
+<tr>
+<th class="px-4 py-3 font-semibold text-gray-700">Đợt</th>
+<th class="px-4 py-3 font-semibold text-gray-700">Mốc thời gian</th>
+<th class="px-4 py-3 font-semibold text-gray-700">Tỷ lệ</th>
+<th class="px-4 py-3 font-semibold text-gray-700 text-right">Số tiền (VNĐ)</th>
+<th class="px-4 py-3 font-semibold text-gray-700">Đối tượng</th>
+<th class="px-4 py-3 font-semibold text-gray-700 w-1/3">Diễn giải</th>
+</tr>
+</thead>
+<tbody class="divide-y divide-gray-200 bg-white" id="schedule-tbody">
+</tbody>
+</table>
+</div>
+</div>
+</section>
+<section class="bg-gray-50 rounded-xl p-6 md:p-8 border border-gray-200 mt-12">
+<h2 class="text-2xl font-bold text-gray-800 mb-4">So Sánh Nhanh 5 Lựa Chọn</h2>
+<p class="text-gray-600 mb-8 leading-relaxed">
+                Mục đích của biểu đồ này là cung cấp cái nhìn tổng quan toàn diện để bạn đối chiếu lượng vốn tự có cần thiết trước khi nhận nhà so với tổng giá trị căn hộ và khoản vay ngân hàng. Giúp bạn chọn ra phương án phù hợp nhất với năng lực tài chính hiện tại.
+            </p>
+<div class="chart-container" style="max-width: 900px; height: 450px;">
+<canvas id="comparisonChart"></canvas>
+</div>
+</section>
+</main>
+<footer class="bg-white border-t border-gray-200 mt-12 py-8">
+<div class="max-w-7xl mx-auto px-4 text-center text-gray-500 text-sm">
+            Bảng phân tích dòng tiền chỉ mang tính chất tham khảo dựa trên chính sách áp dụng. Số liệu có thể làm tròn.
+        </div>
+</footer>
+<script>
+        const formatMoney = (amount) => {
+            return new Intl.NumberFormat('vi-VN').format(amount) + ' đ';
+        };
+
+        const data = {
+            pttt1: {
+                title: "Thanh toán chuẩn bằng vốn tự có (20 Đợt)",
+                desc: "Chia nhỏ khoản thanh toán làm 20 đợt, mỗi tháng đóng 1%.",
+                kpi: { tuCo: 1792000000, vay: 0, truocNhanNha: 792000000, khiNhanNha: 912000000, nhanSo: 88000000 },
+                schedule: [
+                    { dot: "Cọc", time: "Ký XNĐK", rate: "-", amount: 30000000, payer: "Khách", note: "Đặt cọc không hoàn lại" },
+                    { dot: "1", time: "Ký HĐMB", rate: "10%", amount: 146000000, payer: "Khách", note: "10% (=176tr) trừ đi 30tr cọc" },
+                    { dot: "2", time: "60 ngày từ Đợt 1", rate: "10%", amount: 176000000, payer: "Khách", note: "10% giá có VAT" },
+                    { dot: "3", time: "120 ngày từ Đợt 1", rate: "10%", amount: 176000000, payer: "Khách", note: "10% giá có VAT" },
+                    { dot: "4-18", time: "150 - 570 ngày", rate: "15%", amount: 264000000, payer: "Khách", note: "15 đợt (1%/đợt), mỗi đợt 17.600.000 đ" },
+                    { dot: "=>", time: "TỔNG TRƯỚC NHẬN NHÀ", rate: "45%", amount: 792000000, payer: "Khách", note: "Tổng tự có từ lúc cọc đến trước bàn giao", highlight: true },
+                    { dot: "19", time: "KHI NHẬN NHÀ (03/2028)", rate: "50% + KPBT", amount: 912000000, payer: "Khách", note: "50% giá có VAT (880tr) + 2% KPBT (32tr)", highlight: true },
+                    { dot: "20", time: "Nhận Sổ hồng", rate: "5%", amount: 88000000, payer: "Khách", note: "5% giá có VAT" },
+                    { dot: "Tổng", time: "", rate: "100%", amount: 1792000000, payer: "", note: "Toàn bộ giá có VAT + KPBT", highlight: true }
+                ]
+            },
+            pttt2: {
+                title: "Thanh toán 30% nhận nhà",
+                desc: "Thanh toán đợt 1 cao, thảnh thơi chờ nhận nhà.",
+                kpi: { tuCo: 1792000000, vay: 0, truocNhanNha: 528000000, khiNhanNha: 1176000000, nhanSo: 88000000 },
+                schedule: [
+                    { dot: "Cọc", time: "Ký XNĐK", rate: "-", amount: 30000000, payer: "Khách", note: "Đặt cọc không hoàn lại" },
+                    { dot: "1", time: "Ký HĐMB", rate: "20%", amount: 322000000, payer: "Khách", note: "20% (=352tr) trừ đi 30tr cọc" },
+                    { dot: "2", time: "60 ngày từ Đợt 1", rate: "10%", amount: 176000000, payer: "Khách", note: "10% giá có VAT" },
+                    { dot: "=>", time: "TỔNG TRƯỚC NHẬN NHÀ", rate: "30%", amount: 528000000, payer: "Khách", note: "Tổng tự có từ lúc cọc đến trước bàn giao", highlight: true },
+                    { dot: "3", time: "KHI NHẬN NHÀ (03/2028)", rate: "65% + KPBT", amount: 1176000000, payer: "Khách", note: "65% giá có VAT (1.144tr) + 2% KPBT (32tr)", highlight: true },
+                    { dot: "4", time: "Nhận Sổ hồng", rate: "5%", amount: 88000000, payer: "Khách", note: "5% giá có VAT" },
+                    { dot: "Tổng", time: "", rate: "100%", amount: 1792000000, payer: "", note: "Toàn bộ giá có VAT + KPBT", highlight: true }
+                ]
+            },
+            pttt3: {
+                title: "Thanh toán bằng tiền lương",
+                desc: "Đóng nhỏ giọt 6 triệu/tháng, dồn tiền thanh toán lớn vào lúc nhận nhà.",
+                kpi: { tuCo: 1792000000, vay: 0, truocNhanNha: 460000000, khiNhanNha: 1244000000, nhanSo: 88000000 },
+                schedule: [
+                    { dot: "Cọc", time: "Ký XNĐK", rate: "-", amount: 30000000, payer: "Khách", note: "Đặt cọc không hoàn lại" },
+                    { dot: "1", time: "Ký HĐMB", rate: "10%", amount: 146000000, payer: "Khách", note: "10% (=176tr) trừ đi 30tr cọc" },
+                    { dot: "2", time: "30 ngày từ Đợt 1", rate: "10%", amount: 176000000, payer: "Khách", note: "10% giá có VAT" },
+                    { dot: "3-20", time: "60 - 570 ngày", rate: "Cố định", amount: 108000000, payer: "Khách", note: "18 đợt, mỗi đợt đóng đều đặn 6.000.000 VNĐ" },
+                    { dot: "=>", time: "TỔNG TRƯỚC NHẬN NHÀ", rate: "~26%", amount: 460000000, payer: "Khách", note: "Tổng tự có từ lúc cọc đến trước bàn giao", highlight: true },
+                    { dot: "21", time: "KHI NHẬN NHÀ (03/2028)", rate: "Bù 95%", amount: 1244000000, payer: "Khách", note: "Bù đủ 95% giá có VAT (1.212tr) + 32tr KPBT", highlight: true },
+                    { dot: "22", time: "Nhận Sổ hồng", rate: "5%", amount: 88000000, payer: "Khách", note: "5% giá có VAT" },
+                    { dot: "Tổng", time: "", rate: "100%", amount: 1792000000, payer: "", note: "Toàn bộ giá có VAT + KPBT", highlight: true }
+                ]
+            },
+            pttt4a: {
+                title: "Vay ngân hàng 49%",
+                desc: "Ngân hàng giải ngân 49%. Chủ đầu tư hỗ trợ 100% lãi suất và ân hạn gốc đến khi nhận nhà.",
+                kpi: { tuCo: 929600000, vay: 862400000, truocNhanNha: 369600000, khiNhanNha: 472000000, nhanSo: 88000000 },
+                schedule: [
+                    { dot: "Cọc", time: "Ký XNĐK", rate: "-", amount: 30000000, payer: "Khách", note: "Tiền đặt cọc" },
+                    { dot: "1", time: "Ký HĐMB", rate: "21%", amount: 339600000, payer: "Khách", note: "21% (=369.6tr) trừ đi 30tr cọc" },
+                    { dot: "2", time: "30 ngày từ Đợt 1", rate: "49%", amount: 862400000, payer: "Ngân hàng", note: "Giải ngân 49% giá trị gồm VAT" },
+                    { dot: "=>", time: "TỔNG TRƯỚC NHẬN NHÀ", rate: "-", amount: 369600000, payer: "Khách", note: "Bank đã giải ngân 862.4tr", highlight: true },
+                    { dot: "3", time: "KHI NHẬN NHÀ (03/2028)", rate: "25% + KPBT", amount: 472000000, payer: "Khách", note: "25% giá có VAT (440tr) + 2% KPBT (32tr)", highlight: true },
+                    { dot: "4", time: "Nhận Sổ hồng", rate: "5%", amount: 88000000, payer: "Khách", note: "5% giá có VAT" },
+                    { dot: "Tổng", time: "Khách: 929.6tr", rate: "Bank: 862.4tr", amount: 1792000000, payer: "", note: "Toàn bộ giá có VAT + KPBT", highlight: true }
+                ]
+            },
+            pttt4b: {
+                title: "Vay ngân hàng 70%",
+                desc: "Ngân hàng giải ngân 70%. Khách hàng chuẩn bị vốn tự có thấp nhất.",
+                kpi: { tuCo: 560000000, vay: 1232000000, truocNhanNha: 369600000, khiNhanNha: 1904000000, nhanSo: 0 },
+                schedule: [
+                    { dot: "Cọc", time: "Ký XNĐK", rate: "-", amount: 30000000, payer: "Khách", note: "Tiền đặt cọc" },
+                    { dot: "1", time: "Ký HĐMB", rate: "10%", amount: 146000000, payer: "Khách", note: "10% (=176tr) trừ đi 30tr cọc" },
+                    { dot: "2", time: "30 ngày từ Đợt 1", rate: "5%", amount: 88000000, payer: "Khách", note: "5% giá có VAT" },
+                    { dot: "3", time: "90 ngày từ Đợt 1", rate: "3%", amount: 528000000, payer: "Khách", note: "3% giá có VAT" },
+                    { dot: "4", time: "150 ngày từ Đợt 1", rate: "3%", amount: 528000000, payer: "Khách", note: "3% giá có VAT" },
+                    { dot: "-", time: "Cùng đợt 4", rate: "49%", amount: 862400000, payer: "Ngân hàng", note: "Giải ngân 49% đợt đầu" },
+                    { dot: "=>", time: "TỔNG TRƯỚC NHẬN NHÀ", rate: "-", amount: 369600000, payer: "Khách", note: "Bank đã giải ngân 862.4tr", highlight: true },
+                    { dot: "5", time: "KHI NHẬN NHÀ (03/2028)", rate: "9% + KPBT", amount: 190400000, payer: "Khách", note: "9% giá có VAT (158.4tr) + 2% KPBT (32tr)", highlight: true },
+                    { dot: "-", time: "Cùng đợt 5", rate: "16%", amount: 281600000, payer: "Ngân hàng", note: "Giải ngân 16% giá có VAT" },
+                    { dot: "6", time: "Nhận Sổ hồng", rate: "5%", amount: 88000000, payer: "Ngân hàng", note: "Giải ngân nốt 5% giá có VAT" },
+                    { dot: "Tổng", time: "Khách: 560tr", rate: "Bank: 1232tr", amount: 1792000000, payer: "", note: "Toàn bộ giá có VAT + KPBT", highlight: true }
+                ]
+            }
+        };
+
+        let capChart = null;
+        let flowChart = null;
+        let compChart = null;
+
+        function renderKPIs(kpi) {
+            const container = document.getElementById('kpi-container');
+            container.innerHTML = `
+                <div class="kpi-card bg-white p-5 rounded-xl border border-gray-100 border-l-4 border-l-primary">
+                    <div class="text-sm text-gray-500 mb-1">Vốn Tự Có Tổng Cộng</div>
+                    <div class="text-xl font-bold text-gray-900">${formatMoney(kpi.tuCo)}</div>
+                </div>
+                <div class="kpi-card bg-white p-5 rounded-xl border border-gray-100 border-l-4 border-l-secondary">
+                    <div class="text-sm text-gray-500 mb-1">Ngân Hàng Cho Vay</div>
+                    <div class="text-xl font-bold text-gray-900">${formatMoney(kpi.vay)}</div>
+                </div>
+                <div class="kpi-card bg-white p-5 rounded-xl border border-gray-100 border-l-4 border-l-gray-400">
+                    <div class="text-sm text-gray-500 mb-1">Khách Đóng Trước Bàn Giao</div>
+                    <div class="text-xl font-bold text-primary">${formatMoney(kpi.truocNhanNha)}</div>
+                </div>
+                <div class="kpi-card bg-white p-5 rounded-xl border border-gray-100 border-l-4 border-l-gray-400">
+                    <div class="text-sm text-gray-500 mb-1">Khách Đóng Khi Nhận Nhà</div>
+                    <div class="text-xl font-bold text-gray-900">${formatMoney(kpi.khiNhanNha)}</div>
+                </div>
+            `;
+        }
+
+        function renderTable(schedule, title) {
+            document.getElementById('table-title').innerText = title;
+            const tbody = document.getElementById('schedule-tbody');
+            tbody.innerHTML = '';
+            schedule.forEach(row => {
+                const tr = document.createElement('tr');
+                if (row.highlight) {
+                    tr.className = "bg-[#f0e6e1] font-medium";
+                } else if (row.payer === "Ngân hàng") {
+                    tr.className = "bg-[#e8f0ef]";
+                }
+                
+                tr.innerHTML = `
+                    <td class="px-4 py-3 whitespace-nowrap">${row.dot}</td>
+                    <td class="px-4 py-3">${row.time}</td>
+                    <td class="px-4 py-3 whitespace-nowrap">${row.rate}</td>
+                    <td class="px-4 py-3 text-right font-medium ${row.payer === 'Ngân hàng' ? 'text-secondary' : 'text-gray-900'}">${formatMoney(row.amount)}</td>
+                    <td class="px-4 py-3 whitespace-nowrap">
+                        <span class="px-2 py-1 text-xs rounded-full ${row.payer === 'Ngân hàng' ? 'bg-secondary text-white' : (row.payer === 'Khách' ? 'bg-primary text-white' : 'bg-transparent')}">${row.payer}</span>
+                    </td>
+                    <td class="px-4 py-3 text-gray-600 text-xs">${row.note}</td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+
+        function updateCharts(kpi) {
+            if (capChart) capChart.destroy();
+            if (flowChart) flowChart.destroy();
+
+            const ctxCap = document.getElementById('capitalStructureChart').getContext('2d');
+            capChart = new Chart(ctxCap, {
+                type: 'doughnut',
+                data: {
+                    labels: ['Vốn Tự Có', 'Vay Ngân Hàng'],
+                    datasets: [{
+                        data: [kpi.tuCo, kpi.vay],
+                        backgroundColor: ['#b05a41', '#4a6c6a'],
+                        borderWidth: 0
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { position: 'bottom' },
+                        tooltip: {
+                            callbacks: {
+                                label: function(context) {
+                                    return ' ' + formatMoney(context.raw);
+                                }
+                            }
+                        }
+                    },
+                    cutout: '65%'
+                }
+            });
+
+            const percentTuCo = Math.round((kpi.tuCo / 1792000000) * 100);
+            document.getElementById('structure-desc').innerText = kpi.vay === 0 
+                ? "Thanh toán 100% bằng vốn tự có, không phát sinh dư nợ." 
+                : `Vốn tự có chiếm ${percentTuCo}%, phần còn lại được ngân hàng hỗ trợ giải ngân.`;
+
+            const ctxFlow = document.getElementById('cashFlowChart').getContext('2d');
+            flowChart = new Chart(ctxFlow, {
+                type: 'bar',
+                data: {
+                    labels: ['Trước nhận nhà', 'Khi nhận nhà', 'Nhận Sổ hồng'],
+                    datasets: [{
+                        label: 'Dòng tiền tự có (VNĐ)',
+                        data: [kpi.truocNhanNha, kpi.khiNhanNha, kpi.nhanSo],
+                        backgroundColor: '#df9985',
+                        borderRadius: 4
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { display: false },
+                        tooltip: {
+                            callbacks: {
+                                label: function(context) {
+                                    return formatMoney(context.raw);
+                                }
+                            }
+                        }
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            ticks: {
+                                callback: function(value) {
+                                    return value / 1000000 + ' Tr';
+                                }
+                            }
+                        }
+                    }
+                }
+            });
+        }
+
+        function renderComparisonChart() {
+            const ctx = document.getElementById('comparisonChart').getContext('2d');
+            compChart = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: ['PTTT 1 (Chuẩn)', 'PTTT 2 (30% NN)', 'PTTT 3 (Lương)', 'PTTT 4A (Vay 49%)', 'PTTT 4B (Vay 70%)'],
+                    datasets: [
+                        {
+                            label: 'Khách - Trước Bàn Giao',
+                            data: [data.pttt1.kpi.truocNhanNha, data.pttt2.kpi.truocNhanNha, data.pttt3.kpi.truocNhanNha, data.pttt4a.kpi.truocNhanNha, data.pttt4b.kpi.truocNhanNha],
+                            backgroundColor: '#b05a41'
+                        },
+                        {
+                            label: 'Khách - Khi Bàn Giao & Sổ',
+                            data: [data.pttt1.kpi.khiNhanNha + data.pttt1.kpi.nhanSo, data.pttt2.kpi.khiNhanNha + data.pttt2.kpi.nhanSo, data.pttt3.kpi.khiNhanNha + data.pttt3.kpi.nhanSo, data.pttt4a.kpi.khiNhanNha + data.pttt4a.kpi.nhanSo, data.pttt4b.kpi.khiNhanNha + data.pttt4b.kpi.nhanSo],
+                            backgroundColor: '#df9985'
+                        },
+                        {
+                            label: 'Ngân Hàng Vay',
+                            data: [data.pttt1.kpi.vay, data.pttt2.kpi.vay, data.pttt3.kpi.vay, data.pttt4a.kpi.vay, data.pttt4b.kpi.vay],
+                            backgroundColor: '#4a6c6a'
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    indexAxis: 'y',
+                    scales: {
+                        x: {
+                            stacked: true,
+                            ticks: {
+                                callback: function(value) {
+                                    return value / 1000000000 + ' Tỷ';
+                                }
+                            }
+                        },
+                        y: { stacked: true }
+                    },
+                    plugins: {
+                        tooltip: {
+                            callbacks: {
+                                label: function(context) {
+                                    return context.dataset.label + ': ' + formatMoney(context.raw);
+                                }
+                            }
+                        }
+                    }
+                }
+            });
+        }
+
+        function loadPlan(planId) {
+            const planData = data[planId];
+            renderKPIs(planData.kpi);
+            renderTable(planData.schedule, planData.title);
+            updateCharts(planData.kpi);
+        }
+
+        document.querySelectorAll('.tab-btn').forEach(btn => {
+            btn.addEventListener('click', (e) => {
+                document.querySelectorAll('.tab-btn').forEach(b => {
+                    b.classList.remove('active', 'border-b-primary', 'font-bold', 'bg-[#f0e6e1]', 'text-primary');
+                    b.classList.add('text-gray-600', 'border-transparent');
+                    b.style.borderBottomColor = 'transparent';
+                });
+                const target = e.target;
+                target.classList.add('active');
+                target.style.borderBottomColor = '#b05a41';
+                target.classList.remove('text-gray-600', 'border-transparent');
+                
+                loadPlan(target.dataset.plan);
+            });
+        });
+
+        window.onload = () => {
+            loadPlan('pttt1');
+            renderComparisonChart();
+        };
+
+    
+
+function recalculate(){
+ const base=Number(document.getElementById('basePriceInput').value)||0;
+ const vat=base*0.10;
+ const kpbt=base*0.02;
+ const total=base+vat+kpbt;
+ const cards=document.querySelectorAll('section .grid.grid-cols-1.md\\:grid-cols-4.gap-4 > div');
+ if(cards.length>=4){
+   cards[0].querySelector('.text-xl').innerText=formatMoney(base);
+   cards[1].querySelector('.text-xl').innerText=formatMoney(vat);
+   cards[2].querySelector('.text-xl').innerText=formatMoney(kpbt);
+   cards[3].querySelector('.text-xl').innerText=formatMoney(total);
+ }
+ alert('Đã cập nhật phần Tổng quan.\nĐể toàn bộ PTTT tự tính theo giá mới cần chuyển toàn bộ dữ liệu hard-code sang công thức.');
+}
+window.addEventListener('load',()=>{setTimeout(recalculate,200);});
+</script>
+</body>
+</html>
